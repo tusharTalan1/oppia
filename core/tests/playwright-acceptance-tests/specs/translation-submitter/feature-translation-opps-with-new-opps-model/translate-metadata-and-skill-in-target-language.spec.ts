@@ -148,6 +148,7 @@ test.describe('Translation Submitter', function () {
       storyTitle: 'The Picnic Problem',
       storyUrlFragment: 'the-picnic-problem',
       chapterTitle: CHAPTER_NAME,
+      isFirstTopic: true,
     });
   });
 

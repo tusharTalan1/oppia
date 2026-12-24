@@ -684,10 +684,16 @@ export class CurriculumAdmin extends TopicManager {
       name: string;
       notes: string;
       feedback: string;
-    }
+    },
+    isFirstTopic: boolean = false
   ): Promise<void> {
     await this.navigateToTopicAndSkillsDashboardPage();
-    await this.createAndPublishTopic(topicName, subtopicName, skillName);
+    await this.createAndPublishTopic(
+      topicName,
+      subtopicName,
+      skillName,
+      isFirstTopic
+    );
     if (skillExplanation) {
       await this.configureSkill(skillName, skillExplanation, misconception);
     }
@@ -744,13 +750,15 @@ export class CurriculumAdmin extends TopicManager {
     storyTitle: string;
     storyUrlFragment: string;
     chapterTitle: string;
+    isFirstTopic?: boolean;
   }): Promise<string> {
     await this.createAndPublishTopicWithSkill(
       options.topicName,
       options.subtopicName,
       options.skillName,
       options.skillExplanation,
-      options.misconception
+      options.misconception,
+      options.isFirstTopic ?? false
     );
 
     const explorationId = await this.createAndPublishCuratedExploration(
