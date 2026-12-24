@@ -2034,6 +2034,24 @@ export class TopicManager extends BaseUser {
     await expect(deleteButtonLocator).toHaveCount(0);
     showMessage(`Delete button is not available in the skill "${skillName}".`);
   }
+
+  /**
+   * Updates the review material (concept card) in the skill editor.
+   *
+   * @param {string} updatedMaterial - The updated review material text.
+   */
+  async updateReviewMaterial(updatedMaterial: string): Promise<void> {
+    const editSelector = '.e2e-test-edit-concept-card';
+    const saveSelector = '.e2e-test-save-concept-card';
+    const rteInputSelector = '.e2e-test-rte';
+    await this.expectElementToBeVisible(editSelector);
+    await this.clickOnElementWithSelector(editSelector);
+    await this.clearAllTextFrom(rteInputSelector);
+    await this.typeInInputField(rteInputSelector, updatedMaterial);
+    await this.clickOnElementWithSelector(saveSelector);
+    await this.expectElementToBeVisible(saveSelector, false);
+    showMessage('Updated review material');
+  }
 }
 export let TopicManagerFactory = (page: Page): TopicManager => {
   return new TopicManager(page);

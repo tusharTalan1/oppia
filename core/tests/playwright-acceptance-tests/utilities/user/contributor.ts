@@ -76,6 +76,19 @@ const reviewContentContainerSelector = '.e2e-test-review-content-container';
 const opportunityStatusLabelSelector = '.e2e-test-opportunity-list-item-label';
 const reviewCommentTextareaSelector = '.e2e-test-suggestion-review-message';
 const rteDisplaySelector = '.e2e-test-state-content-display';
+const selectedEntityTypeSelector = '.e2e-test-entity-type-selector-selected';
+const entityTypeOptionSelector = '.e2e-test-entity-type-selector-option';
+const dropdownStateProbeTimeoutMsecs = 2000;
+
+/**
+ * The options offered by the "Content Type" filter on the "Translate Text" and
+ * "Review Translations" tabs.
+ */
+export enum CONTENT_TYPE_FILTER {
+  ALL = 'All',
+  LESSONS = 'Lessons',
+  SKILLS = 'Skills',
+}
 
 export class Contributor extends ExplorationEditor {
   /**
@@ -588,6 +601,55 @@ export class Contributor extends ExplorationEditor {
    */
   async expectQuestionInReviewModalToBe(question: string): Promise<void> {
     await this.expectTextContentToBe(rteDisplaySelector, question);
+  }
+
+  /**
+   * Filters the opportunity list by content type.
+   *
+   * @param {CONTENT_TYPE_FILTER} contentType - The content type to filter by.
+   */
+  async selectContentTypeFilter(
+    contentType: CONTENT_TYPE_FILTER
+  ): Promise<void> {
+    await this.openContentTypeFilterDropdown();
+
+    const options = this.page.locator(entityTypeOptionSelector);
+    await expect(options.first()).toBeVisible();
+    const targetOption = options.filter({hasText: contentType}).first();
+    if ((await targetOption.count()) === 0) {
+      throw new Error(`Content type option ${contentType} not found.`);
+    }
+
+    // Dispatched on the element itself so mobile center-scrolling does not
+    // park the option under the sticky navigation bar.
+    await targetOption.evaluate(el => (el as HTMLElement).click());
+
+    await this.expectTextContentToBe(selectedEntityTypeSelector, contentType);
+  }
+
+  /**
+   * Opens the "Content Type" dropdown, unless it is already open.
+   */
+  private async openContentTypeFilterDropdown(): Promise<void> {
+    await this.expectElementToBeVisible(selectedEntityTypeSelector);
+    const dropdownIsOpen = await this.isElementVisible(
+      entityTypeOptionSelector,
+      true,
+      dropdownStateProbeTimeoutMsecs
+    );
+    if (dropdownIsOpen) {
+      return;
+    }
+    await this.clickContentTypeFilterToggle();
+  }
+
+  /**
+   * Clicks the control that opens and closes the "Content Type" dropdown.
+   */
+  private async clickContentTypeFilterToggle(): Promise<void> {
+    const toggle = this.page.locator(selectedEntityTypeSelector).first();
+    await toggle.waitFor({state: 'visible'});
+    await toggle.evaluate(el => (el as HTMLElement).click());
   }
 }
 

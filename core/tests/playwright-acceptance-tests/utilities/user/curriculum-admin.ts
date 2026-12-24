@@ -20,6 +20,7 @@ import {expect, Locator, Page} from '@playwright/test';
 import testConstants from '../common/test-constants';
 import {showMessage} from '../common/show-message';
 import {TopicManager} from './topic-manager';
+import {INTERACTION_TYPES} from './exploration-editor';
 import {NavigationUtils} from '../common/navigation-utils';
 
 const curriculumAdminThumbnailImage =
@@ -644,6 +645,133 @@ export class CurriculumAdmin extends TopicManager {
     await this.clickOnElementWithSelector(richTextAreaField);
     await this.typeInInputField(richTextAreaField, text);
     await this.expectTextContentToContain(richTextAreaField, text);
+  }
+
+  /**
+   * Configures a skill's review material, optional misconception, and publishes it.
+   */
+  async configureSkill(
+    skillName: string,
+    skillExplanation: string,
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    },
+    commitMessage: string = 'Add translatable skill content.'
+  ): Promise<void> {
+    await this.openSkillEditor(skillName);
+    await this.updateReviewMaterial(skillExplanation);
+    if (misconception) {
+      await this.addMisconception(
+        misconception.name,
+        misconception.notes,
+        misconception.feedback
+      );
+    }
+    await this.publishUpdatedSkill(commitMessage);
+  }
+
+  /**
+   * Creates and publishes a topic with a subtopic and a configured skill.
+   */
+  async createAndPublishTopicWithSkill(
+    topicName: string,
+    subtopicName: string,
+    skillName: string,
+    skillExplanation?: string,
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    }
+  ): Promise<void> {
+    await this.navigateToTopicAndSkillsDashboardPage();
+    await this.createAndPublishTopic(topicName, subtopicName, skillName);
+    if (skillExplanation) {
+      await this.configureSkill(skillName, skillExplanation, misconception);
+    }
+  }
+
+  /**
+   * Creates, saves and publishes a minimal exploration for curriculum stories.
+   */
+  async createAndPublishCuratedExploration(
+    title: string,
+    objective: string,
+    category: string = 'Mathematics',
+    tag?: string,
+    cardContent: string = 'A birthday cake is cut into equal pieces.',
+    linkConceptCard: boolean = false
+  ): Promise<string> {
+    await this.navigateToCreatorDashboardPage();
+    await this.navigateToExplorationEditorPageFromCreatorDashboard();
+    await this.dismissWelcomeModal();
+    if (linkConceptCard) {
+      await this.updateCardContentWithConceptCard(cardContent);
+    } else {
+      await this.updateCardContent(cardContent);
+    }
+    await this.addInteraction(INTERACTION_TYPES.END_EXPLORATION);
+    await this.saveExplorationDraft();
+    return await this.publishExplorationWithMetadata(
+      title,
+      objective,
+      category,
+      tag
+    );
+  }
+
+  /**
+   * Creates a topic with a skill, an exploration with metadata, and a story connecting them.
+   */
+  async setUpCuratedLessonWithSkill(options: {
+    topicName: string;
+    subtopicName: string;
+    skillName: string;
+    skillExplanation?: string;
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    };
+    explorationTitle: string;
+    explorationObjective: string;
+    explorationCategory?: string;
+    explorationTag?: string;
+    explorationCardContent?: string;
+    linkConceptCard?: boolean;
+    storyTitle: string;
+    storyUrlFragment: string;
+    chapterTitle: string;
+  }): Promise<string> {
+    await this.createAndPublishTopicWithSkill(
+      options.topicName,
+      options.subtopicName,
+      options.skillName,
+      options.skillExplanation,
+      options.misconception
+    );
+
+    const explorationId = await this.createAndPublishCuratedExploration(
+      options.explorationTitle,
+      options.explorationObjective,
+      options.explorationCategory ?? 'Mathematics',
+      options.explorationTag,
+      options.explorationCardContent ??
+        'A birthday cake is cut into equal pieces.',
+      options.linkConceptCard ?? false
+    );
+
+    await this.createAndPublishStoryWithChapter(
+      options.storyTitle,
+      options.storyUrlFragment,
+      options.chapterTitle,
+      explorationId,
+      options.topicName
+    );
+
+    return explorationId;
   }
 }
 

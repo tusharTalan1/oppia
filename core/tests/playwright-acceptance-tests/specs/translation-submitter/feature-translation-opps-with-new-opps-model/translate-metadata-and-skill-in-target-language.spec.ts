@@ -25,10 +25,12 @@
  * CUJ Link: https://docs.google.com/spreadsheets/d/1IfKAMEZHl0qJTr0OPo6obImMHXgb-8WM5eAHLfgXsfM/edit?gid=659609865#gid=659609865
  */
 
+import {test} from '@playwright/test';
 import testConstants from '../../../utilities/common/test-constants';
 import {UserFactory} from '../../../utilities/common/user-factory';
 import {
   Contributor,
+  ContributorFactory,
   CONTENT_TYPE_FILTER,
 } from '../../../utilities/user/contributor';
 import {CurriculumAdmin} from '../../../utilities/user/curriculum-admin';
@@ -36,7 +38,10 @@ import {ExplorationEditor} from '../../../utilities/user/exploration-editor';
 import {LoggedInUser} from '../../../utilities/user/logged-in-user';
 import {ReleaseCoordinator} from '../../../utilities/user/release-coordinator';
 import {TopicManager} from '../../../utilities/user/topic-manager';
-import {TranslationSubmitter} from '../../../utilities/user/translation-submitter';
+import {
+  TranslationSubmitter,
+  TranslationSubmitterFactory,
+} from '../../../utilities/user/translation-submitter';
 
 const ROLES = testConstants.Roles;
 
@@ -91,24 +96,34 @@ const TITLE_LENGTH_ERROR =
 // loop forever.
 const MAX_ITEMS_TO_SKIP = 15;
 
-describe('Translation Submitter', function () {
+test.describe.configure({mode: 'serial'});
+
+test.describe('Translation Submitter', function () {
   let translationSubmitter: TranslationSubmitter & Contributor & LoggedInUser;
   let curriculumAdm: CurriculumAdmin & ExplorationEditor & TopicManager;
   let releaseCoordinator: ReleaseCoordinator;
 
-  beforeAll(async function () {
+  test.beforeAll(async function ({browser}) {
+    test.setTimeout(900000);
+
     translationSubmitter = await UserFactory.createNewUser(
       'translator',
-      'translator@example.com'
+      'translator@example.com',
+      browser,
+      [],
+      undefined,
+      [ContributorFactory, TranslationSubmitterFactory]
     );
     curriculumAdm = await UserFactory.createNewUser(
       'curriculumAdm',
       'curriculumAdm@example.com',
+      browser,
       [ROLES.CURRICULUM_ADMIN]
     );
     releaseCoordinator = await UserFactory.createNewUser(
       'releaseCoordinator',
       'releaseCoordinator@example.com',
+      browser,
       [ROLES.RELEASE_COORDINATOR]
     );
 
@@ -134,9 +149,9 @@ describe('Translation Submitter', function () {
       storyUrlFragment: 'the-picnic-problem',
       chapterTitle: CHAPTER_NAME,
     });
-  }, 2100000);
+  });
 
-  it('should filter opportunities by entity type', async function () {
+  test('should filter opportunities by entity type', async function () {
     await translationSubmitter.navigateToContributorDashboardUsingProfileDropdown();
     await translationSubmitter.switchToTabInContributionDashboard(
       'Translate Text'
@@ -165,7 +180,7 @@ describe('Translation Submitter', function () {
     );
   });
 
-  it('should translate exploration metadata', async function () {
+  test('should translate exploration metadata', async function () {
     await translationSubmitter.switchToTabInContributionDashboard(
       'Translate Text'
     );
@@ -234,7 +249,7 @@ describe('Translation Submitter', function () {
     );
   });
 
-  it('should translate a skill', async function () {
+  test('should translate a skill', async function () {
     await translationSubmitter.selectContentTypeFilter(
       CONTENT_TYPE_FILTER.SKILLS
     );
@@ -290,7 +305,7 @@ describe('Translation Submitter', function () {
     );
   });
 
-  it('should view submitted metadata and skill translations', async function () {
+  test('should view submitted metadata and skill translations', async function () {
     // The contributions list is filtered by the Content Type selector, which
     // the previous test left on "Skills". The selector is only shown on the
     // "Translate Text" tab, so it is reset here before switching across,
@@ -323,7 +338,7 @@ describe('Translation Submitter', function () {
     }
   });
 
-  afterAll(async function () {
+  test.afterAll(async function () {
     await UserFactory.closeAllBrowsers();
   });
 });
