@@ -711,7 +711,7 @@ export class CurriculumAdmin extends TopicManager {
     linkConceptCard: boolean = false
   ): Promise<string> {
     await this.navigateToCreatorDashboardPage();
-    await this.navigateToExplorationEditorPageFromCreatorDashboard();
+    await this.navigateToExplorationEditorFromCreatorDashboard();
     await this.dismissWelcomeModal();
     if (linkConceptCard) {
       await this.updateCardContentWithConceptCard(cardContent);
