@@ -239,9 +239,9 @@ export class Contributor extends ExplorationEditor {
 
         const {headingTitle, headingText, subheadingTitle, subheadingText} =
           await opportunityItemElement.evaluate(
-            (el: Element, headingSel: string, subheadingSel: string) => {
-              const headingEl = el.querySelector(headingSel);
-              const subheadingEl = el.querySelector(subheadingSel);
+            (el: Element, selectors: {headingSel: string; subheadingSel: string}) => {
+              const headingEl = el.querySelector(selectors.headingSel);
+              const subheadingEl = el.querySelector(selectors.subheadingSel);
               return {
                 headingTitle: headingEl?.getAttribute('title')?.trim(),
                 headingText: headingEl?.textContent?.trim(),
@@ -249,8 +249,10 @@ export class Contributor extends ExplorationEditor {
                 subheadingText: subheadingEl?.textContent?.trim(),
               };
             },
-            opportunityItemHeadingSelector,
-            opportunitySubHeadingSelector
+            {
+              headingSel: opportunityItemHeadingSelector,
+              subheadingSel: opportunitySubHeadingSelector,
+            }
           );
 
         const matchesHeading =
