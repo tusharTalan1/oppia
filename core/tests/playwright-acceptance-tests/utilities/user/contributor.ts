@@ -242,24 +242,32 @@ export class Contributor extends ExplorationEditor {
     // Get the opportunity item element.
     const opportunityItems = await this.page.$$(opportunityItemSelector);
     for (const opportunityItemElement of opportunityItems) {
-      const opportunityItemHeading = await opportunityItemElement.evaluate(
-        (el: Element, sel: string) =>
-          el.querySelector(sel)?.textContent?.trim(),
-        opportunityItemHeadingSelector
-      );
-      const opportunityItemSubHeading = await opportunityItemElement.evaluate(
-        (el: Element, sel: string) =>
-          el.querySelector(sel)?.textContent?.trim(),
-        opportunitySubHeadingSelector
-      );
+      const {headingTitle, headingText, subheadingTitle, subheadingText} =
+        await opportunityItemElement.evaluate(
+          (el: Element, headingSel: string, subheadingSel: string) => {
+            const headingEl = el.querySelector(headingSel);
+            const subheadingEl = el.querySelector(subheadingSel);
+            return {
+              headingTitle: headingEl?.getAttribute('title')?.trim(),
+              headingText: headingEl?.textContent?.trim(),
+              subheadingTitle: subheadingEl?.getAttribute('title')?.trim(),
+              subheadingText: subheadingEl?.textContent?.trim(),
+            };
+          },
+          opportunityItemHeadingSelector,
+          opportunitySubHeadingSelector
+        );
 
-      if (
-        opportunityItemHeading === heading &&
-        opportunityItemSubHeading?.includes(subheading)
-      ) {
+      const matchesHeading =
+        headingTitle === heading || headingText === heading;
+      const matchesSubheading =
+        subheadingTitle?.includes(subheading) ||
+        subheadingText?.includes(subheading);
+
+      if (matchesHeading && matchesSubheading) {
         if (!visible) {
           throw new Error(
-            `Failure: Opportunity for ${heading} in ${opportunityItemSubHeading} was found.`
+            `Failure: Opportunity for ${heading} in ${subheadingText || subheadingTitle} was found.`
           );
         }
         return opportunityItemElement;
