@@ -169,26 +169,9 @@ export class Contributor extends ExplorationEditor {
   }
 
   /**
-   * Checks if the opportunity is visible and matches the expected values.
-   * @param {string} heading - The expected heading of the opportunity.
-   * @param {string} subheading - The expected subheading of the opportunity.
-   * @param {boolean} visible - Whether the opportunity should be visible or not.
-   * @returns {Promise<ElementHandle<Element> | null>} The opportunity element, if found.
+   * Waits for the opportunity list DOM to stop changing for 200 ms.
    */
-  async expectOpportunityToBePresent(
-    heading: string,
-    subheading: string,
-    visible: boolean = true
-  ): Promise<ElementHandle<Element> | null> {
-    await this.waitForNetworkIdle();
-
-    // Wait for the opportunities to load. If they are not loaded within the
-    // timeout, we still check the list below.
-    await this.isElementVisible(opportunityItemSelector);
-
-    // Sometimes, the opportunities refresh after they have been loaded.
-    // This causes the older nodes to get detached from the DOM. So, we
-    // ensure that the opportunity list hasn't changed for 200 ms.
+  private async waitForOpportunityListToStabilize(): Promise<void> {
     let previousElementIds: string[] = [];
     let opportunityItemListChanged = true;
 
@@ -225,62 +208,131 @@ export class Contributor extends ExplorationEditor {
 
       previousElementIds = currentElementIds;
     } while (opportunityItemListChanged);
+  }
 
-    // Handle the case where no opportunity is present.
-    if (previousElementIds.length === 0) {
-      if (visible) {
-        throw new Error(
-          `Opportunity for ${heading} in ${subheading} not found.`
-        );
-      }
-      showMessage(
-        `Success: Opportunity for ${heading} in ${subheading} not found.`
-      );
-      return null;
-    }
-
-    // Get the opportunity item element.
+  /**
+   * Finds the visible opportunity item matching heading and subheading.
+   * @param {string} heading - The expected heading of the opportunity.
+   * @param {string} subheading - The expected subheading of the opportunity.
+   * @returns {Promise<ElementHandle<Element> | null>} The matching element, or null.
+   */
+  private async findOpportunityItem(
+    heading: string,
+    subheading: string
+  ): Promise<ElementHandle<Element> | null> {
     const opportunityItems = await this.page.$$(opportunityItemSelector);
     for (const opportunityItemElement of opportunityItems) {
-      const {headingTitle, headingText, subheadingTitle, subheadingText} =
-        await opportunityItemElement.evaluate(
-          (el: Element, headingSel: string, subheadingSel: string) => {
-            const headingEl = el.querySelector(headingSel);
-            const subheadingEl = el.querySelector(subheadingSel);
-            return {
-              headingTitle: headingEl?.getAttribute('title')?.trim(),
-              headingText: headingEl?.textContent?.trim(),
-              subheadingTitle: subheadingEl?.getAttribute('title')?.trim(),
-              subheadingText: subheadingEl?.textContent?.trim(),
-            };
-          },
-          opportunityItemHeadingSelector,
-          opportunitySubHeadingSelector
+      try {
+        const isVisible = await opportunityItemElement.evaluate(
+          (el: Element) => {
+            const htmlEl = el as HTMLElement;
+            return (
+              !htmlEl.closest('[hidden]') &&
+              getComputedStyle(htmlEl).display !== 'none' &&
+              getComputedStyle(htmlEl).visibility !== 'hidden'
+            );
+          }
         );
-
-      const matchesHeading =
-        headingTitle === heading || headingText === heading;
-      const matchesSubheading =
-        subheadingTitle?.includes(subheading) ||
-        subheadingText?.includes(subheading);
-
-      if (matchesHeading && matchesSubheading) {
-        if (!visible) {
-          throw new Error(
-            `Failure: Opportunity for ${heading} in ${subheadingText || subheadingTitle} was found.`
-          );
+        if (!isVisible) {
+          continue;
         }
-        return opportunityItemElement;
+
+        const {headingTitle, headingText, subheadingTitle, subheadingText} =
+          await opportunityItemElement.evaluate(
+            (el: Element, headingSel: string, subheadingSel: string) => {
+              const headingEl = el.querySelector(headingSel);
+              const subheadingEl = el.querySelector(subheadingSel);
+              return {
+                headingTitle: headingEl?.getAttribute('title')?.trim(),
+                headingText: headingEl?.textContent?.trim(),
+                subheadingTitle: subheadingEl?.getAttribute('title')?.trim(),
+                subheadingText: subheadingEl?.textContent?.trim(),
+              };
+            },
+            opportunityItemHeadingSelector,
+            opportunitySubHeadingSelector
+          );
+
+        const matchesHeading =
+          headingTitle === heading || headingText === heading;
+        const matchesSubheading =
+          subheadingTitle?.includes(subheading) ||
+          subheadingText?.includes(subheading);
+
+        if (matchesHeading && matchesSubheading) {
+          return opportunityItemElement;
+        }
+      } catch {
+        // The element may have detached during a list re-render; let the
+        // outer polling loop rescan the updated list.
+        return null;
       }
     }
-
-    if (visible) {
-      throw new Error(`Opportunity for ${heading} in ${subheading} not found.`);
-    }
-    showMessage(
-      `Success: Opportunity for ${heading} in ${subheading} not found.`
-    );
     return null;
+  }
+
+  /**
+   * Checks if the opportunity is visible and matches the expected values.
+   * @param {string} heading - The expected heading of the opportunity.
+   * @param {string} subheading - The expected subheading of the opportunity.
+   * @param {boolean} visible - Whether the opportunity should be visible or not.
+   * @returns {Promise<ElementHandle<Element> | null>} The opportunity element, if found.
+   */
+  async expectOpportunityToBePresent(
+    heading: string,
+    subheading: string,
+    visible: boolean = true
+  ): Promise<ElementHandle<Element> | null> {
+    await this.waitForNetworkIdle();
+    await this.isElementVisible(opportunityItemSelector);
+
+    const scanningTimeout = Date.now() + 30000;
+    if (!visible) {
+      while (Date.now() < scanningTimeout) {
+        await this.waitForOpportunityListToStabilize();
+        const opportunityItemElement = await this.findOpportunityItem(
+          heading,
+          subheading
+        );
+        if (opportunityItemElement === null) {
+          showMessage(
+            `Success: Opportunity for ${heading} in ${subheading} not found.`
+          );
+          return null;
+        }
+        await this.page.waitForTimeout(200);
+      }
+
+      const opportunityItemElement = await this.findOpportunityItem(
+        heading,
+        subheading
+      );
+      const opportunityItemSubHeading = await opportunityItemElement?.evaluate(
+        (el: Element, sel: string) =>
+          el.querySelector(sel)?.textContent?.trim(),
+        opportunitySubHeadingSelector
+      );
+      throw new Error(
+        `Failure: Opportunity for ${heading} in ${opportunityItemSubHeading || subheading} was found.`
+      );
+    }
+
+    // The opportunity list can be refreshed after it has been rendered (see
+    // #23395), so a single scan may run against a stale list that does not
+    // contain the target opportunity yet. Keep scanning until it appears.
+    while (Date.now() < scanningTimeout) {
+      await this.waitForOpportunityListToStabilize();
+      const opportunityItemElement = await this.findOpportunityItem(
+        heading,
+        subheading
+      );
+      if (opportunityItemElement !== null) {
+        return opportunityItemElement;
+      }
+      await this.page.waitForTimeout(200);
+    }
+
+    throw new Error(`Opportunity for ${heading} in ${subheading} not found.`);
   }
 
   /**
