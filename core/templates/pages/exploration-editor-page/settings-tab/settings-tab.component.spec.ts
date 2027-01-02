@@ -301,8 +301,10 @@ describe('Settings Tab Component', () => {
     expect(component.canManageVoiceArtist).toBe(true);
     expect(component.loggedInUser).toBe('username1');
 
+    spyOn(component, 'refreshSettingsTab').and.callThrough();
     mockEventEmitterRouterService.emit();
-    tick(600);
+    expect(component.refreshSettingsTab).toHaveBeenCalled();
+    tick();
 
     expect(component.CATEGORY_LIST_FOR_SELECT2[0]).toEqual({
       id: 'Astrology',

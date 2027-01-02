@@ -853,11 +853,7 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
 
     this.directiveSubscriptions.add(
       this.routerService.onRefreshSettingsTab.subscribe(() => {
-        // TODO(#15473): Remove this delay after this has been
-        // migrated to Angular 2+.
-        setTimeout(() => {
-          this.refreshSettingsTab();
-        }, 500);
+        this.refreshSettingsTab();
       })
     );
 
