@@ -767,17 +767,7 @@ export class TopicManager extends BaseUser {
     await this.addChapter(chapterTitle, explorationId);
 
     await this.saveStoryDraft();
-    if (this.isViewportAtMobileWidth()) {
-      await this.clickOnElementWithSelector(mobileSaveStoryChangesDropdown);
-      await this.expectElementToBeVisible(mobilePublishStoryButton);
-      await this.clickOnElementWithSelector(mobilePublishStoryButton);
-    } else {
-      await this.expectElementToBeVisible(
-        `${publishStoryButton}:not([disabled])`
-      );
-      await this.clickOnElementWithSelector(publishStoryButton);
-      await this.expectElementToBeVisible(unpublishStoryButton);
-    }
+    await this.publishStoryDraft();
   }
 
   /**

@@ -346,7 +346,13 @@ export class Contributor extends ExplorationEditor {
         heading,
         subheading
       );
-      const opportunityItemSubHeading = await opportunityItemElement?.evaluate(
+      if (opportunityItemElement === null) {
+        showMessage(
+          `Success: Opportunity for ${heading} in ${subheading} not found.`
+        );
+        return null;
+      }
+      const opportunityItemSubHeading = await opportunityItemElement.evaluate(
         (el: Element, sel: string) =>
           el.querySelector(sel)?.textContent?.trim(),
         opportunitySubHeadingSelector

@@ -41,8 +41,6 @@ const translationInstructionSelector =
 const translationErrorSectionSelector = '.oppia-translation-error-section';
 const saveTranslationButtonSelector = '.e2e-test-save-button';
 
-const textInputSelector = '.e2e-test-text-input';
-
 const textToTranslateContainerSelector = '.oppia-text-to-translate-container';
 
 const skipTranslationButtonSelector = '.e2e-test-skip-translation-button';
